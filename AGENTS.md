@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Rules for AI coding assistants working in `bansalshilpi315/baatkaro-1`:
+Rules for AI coding assistants working in `bansalansh315/baatkaro-1`:
 
 1. **Always read `HANDOFF.md` at the start of a session** before making plans or editing files, and start from the latest pushed `origin/main` branch.
 2. **Keep `HANDOFF.md` updated and push changes to GitHub** (`origin/main` or the active working branch) at the end of every meaningful task or before stopping.

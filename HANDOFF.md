@@ -1,7 +1,7 @@
 # HANDOFF
 
 ## Current Branch
-- `main` (tracking `origin/main` on `bansalshilpi315/baatkaro-1`)
+- `main` (tracking `origin/main` on `bansalansh315/baatkaro-1`)
 
 ## What Is Done
 - Analyzed `fightkaro.com` live in browser (Title, Player/Opponent Select, Stage Picker, 3 Stages, HUD, and `ALOO SE SONA` / `TARIFF TSUNAMI` superpowers) and adapted its arcade broadcast layout & camera language using 100% original `baatkaro-1` branding and procedural assets.
