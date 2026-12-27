@@ -188,7 +188,7 @@ export function FightTutorialOverlay({
   const isMobile = mode === 'mobile';
   const isTv = mode === 'tv';
   const isMovementStep = tutorial.step === 'move' || tutorial.step === 'jump';
-  const showDock = !isMobile && isMovementStep;
+  const showKeyMoveDock = !isMobile && isMovementStep;
 
   const dockRef = useRef<HTMLDivElement | null>(null);
   const [joystickActive, setJoystickActive] = useState(false);
@@ -203,49 +203,30 @@ export function FightTutorialOverlay({
     const vh = window.innerHeight;
     const holes: SpotlightHole[] = [];
 
-    if (showDock && dockRef.current) {
-      const rect = dockRef.current.getBoundingClientRect();
-      if (rect.width >= 10 && rect.height >= 10) {
-        const pad = 12;
-        holes.push({
-          id: 'movement-dock',
-          shape: 'rect',
-          cx: rect.left + rect.width / 2,
-          cy: rect.top + rect.height / 2,
-          r: 0,
-          x: Math.max(4, rect.left - pad),
-          y: Math.max(4, rect.top - pad),
-          width: rect.width + pad * 2,
-          height: rect.height + pad * 2,
-          isReady: true,
-        });
-      }
-    } else {
-      for (const targetId of copy.targetTestIds as readonly TutorialTargetTestId[]) {
-        const el = document.querySelector(`[data-testid="${targetId}"]`);
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.width < 10 || rect.height < 10) continue;
-        const isJoy = targetId === 'virtual-joystick';
-        const pad = isJoy ? 22 : 9;
-        const isReady = targetId !== 'btn-signature' || el.getAttribute('data-ready') !== 'false';
-        holes.push({
-          id: targetId,
-          shape: 'circle',
-          cx: rect.left + rect.width / 2,
-          cy: rect.top + rect.height / 2,
-          r: Math.max(rect.width, rect.height) / 2 + pad,
-          x: rect.left - pad,
-          y: rect.top - pad,
-          width: rect.width + pad * 2,
-          height: rect.height + pad * 2,
-          isReady,
-        });
-      }
+    for (const targetId of copy.targetTestIds as readonly TutorialTargetTestId[]) {
+      const el = document.querySelector(`[data-testid="${targetId}"]`);
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) continue;
+      const isJoy = targetId === 'virtual-joystick';
+      const pad = isJoy ? 22 : 9;
+      const isReady = targetId !== 'btn-signature' || el.getAttribute('data-ready') !== 'false';
+      holes.push({
+        id: targetId,
+        shape: 'circle',
+        cx: rect.left + rect.width / 2,
+        cy: rect.top + rect.height / 2,
+        r: Math.max(rect.width, rect.height) / 2 + pad,
+        x: rect.left - pad,
+        y: rect.top - pad,
+        width: rect.width + pad * 2,
+        height: rect.height + pad * 2,
+        isReady,
+      });
     }
 
     setLayout({ vw, vh, holes });
-  }, [active, copy.targetTestIds, showDock]);
+  }, [active, copy.targetTestIds]);
 
   useEffect(() => {
     if (!active) {
@@ -475,7 +456,7 @@ export function FightTutorialOverlay({
       {/* =================================================================
           PC & TV: FLOATING KEYCAP / REMOTE BUTTON BADGES ABOVE TARGET BUTTONS
           ================================================================= */}
-      {!isMobile && !showDock && layout.holes.length > 0 && (
+      {!isMobile && !showKeyMoveDock && layout.holes.length > 0 && (
         <div
           data-testid="tutorial-device-prompt"
           aria-hidden="true"
@@ -535,75 +516,88 @@ export function FightTutorialOverlay({
       )}
 
       {/* =================================================================
-          PC & TV: BOTTOM-LEFT SPOTLIGHTED MOVEMENT KEY / TV REMOTE D-PAD DOCK
+          PC & TV: KEYCAP / REMOTE D-PAD PROMPT FLOATING ABOVE THE LIVE JOYSTICK
           ================================================================= */}
-      {showDock && (
-        <div
-          ref={dockRef}
-          data-testid="tutorial-movement-dock"
-          aria-hidden="true"
-          className="tutorial-movement-dock pointer-events-none fixed bottom-[6.2rem] left-8 z-[36] flex flex-col items-center gap-2 rounded-2xl border-2 border-[#fde047]/80 bg-[#0b101d]/82 px-4 py-3 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-sm sm:bottom-[6.8rem] sm:left-12"
-        >
-          {tutorial.step === 'move' && (
-            <>
-              <div className="flex items-center gap-3">
-                <div className="flex flex-col items-center gap-1">
-                  <ChevronLeft
-                    className={`h-5 w-5 stroke-[3.5] ${
-                      tutorial.movedLeft ? 'text-[#4ade80]' : 'tutorial-arrow-pulse-l text-[#fde047]'
-                    }`}
-                  />
-                  <KeyCapBadge
-                    label={isTv ? '4' : 'A'}
-                    isTv={isTv}
-                    done={tutorial.movedLeft}
-                    pulse={!tutorial.movedLeft}
-                  />
+      {showKeyMoveDock && (() => {
+        const joyHole = layout.holes.find((h) => h.id === 'virtual-joystick');
+        const dockStyle = joyHole
+          ? {
+              left: `${Math.max(18, Math.round(joyHole.cx - joyHole.r))}px`,
+              bottom: `${Math.max(210, layout.vh - (joyHole.cy - joyHole.r) + 12)}px`,
+            }
+          : undefined;
+        return (
+          <div
+            ref={dockRef}
+            data-testid="tutorial-movement-dock"
+            aria-hidden="true"
+            className="tutorial-movement-dock pointer-events-none fixed bottom-[16.25rem] left-6 z-[36] flex flex-col items-center gap-1.5 rounded-2xl border-2 border-[#fde047]/80 bg-[#0b101d]/88 px-3.5 py-2.5 shadow-[0_10px_28px_rgba(0,0,0,0.65)] backdrop-blur-sm"
+            style={dockStyle}
+          >
+            {tutorial.step === 'move' && (
+              <>
+                <div className="flex items-center gap-2.5">
+                  <div className="flex flex-col items-center gap-0.5">
+                    <ChevronLeft
+                      className={`h-4 w-4 stroke-[3.5] ${
+                        tutorial.movedLeft ? 'text-[#4ade80]' : 'tutorial-arrow-pulse-l text-[#fde047]'
+                      }`}
+                    />
+                    <KeyCapBadge
+                      label={isTv ? '4' : 'A'}
+                      isTv={isTv}
+                      done={tutorial.movedLeft}
+                      pulse={!tutorial.movedLeft}
+                      size="sm"
+                    />
+                  </div>
+                  <span className="font-display text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/75">
+                    {isTv ? '◀ / ▶' : '← / →'}
+                  </span>
+                  <div className="flex flex-col items-center gap-0.5">
+                    <ChevronRight
+                      className={`h-4 w-4 stroke-[3.5] ${
+                        tutorial.movedRight ? 'text-[#4ade80]' : 'tutorial-arrow-pulse-r text-[#fde047]'
+                      }`}
+                    />
+                    <KeyCapBadge
+                      label={isTv ? '6' : 'D'}
+                      isTv={isTv}
+                      done={tutorial.movedRight}
+                      pulse={!tutorial.movedRight}
+                      size="sm"
+                    />
+                  </div>
                 </div>
-                <span className="font-display text-xs font-extrabold uppercase tracking-[0.18em] text-white/70">
-                  {isTv ? '◀ / ▶' : '← / →'}
-                </span>
-                <div className="flex flex-col items-center gap-1">
-                  <ChevronRight
-                    className={`h-5 w-5 stroke-[3.5] ${
-                      tutorial.movedRight ? 'text-[#4ade80]' : 'tutorial-arrow-pulse-r text-[#fde047]'
-                    }`}
-                  />
-                  <KeyCapBadge
-                    label={isTv ? '6' : 'D'}
-                    isTv={isTv}
-                    done={tutorial.movedRight}
-                    pulse={!tutorial.movedRight}
-                  />
+                <div className="text-[9px] font-black uppercase tracking-[0.16em] text-[#ffe3a0]/90">
+                  {isTv ? 'REMOTE D-PAD' : 'OR ARROW KEYS'}
                 </div>
-              </div>
-              <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-[#ffe3a0]/90">
-                <span>{isTv ? 'REMOTE D-PAD' : 'OR ARROW KEYS'}</span>
-              </div>
-            </>
-          )}
+              </>
+            )}
 
-          {tutorial.step === 'jump' && (
-            <>
-              <ChevronUp className="tutorial-arrow-pulse-u h-7 w-7 stroke-[3.5] text-[#fde047]" />
-              <div className="flex items-center gap-2">
-                <KeyCapBadge label={isTv ? '2' : 'W'} isTv={isTv} />
-                {!isTv && (
-                  <>
-                    <span className="text-[11px] font-extrabold text-white/60">/</span>
-                    <KeyCapBadge label="↑" isTv={false} size="sm" />
-                  </>
-                )}
-              </div>
-              <KeyCapBadge
-                label={isTv ? '▲ UP' : 'SPACE'}
-                isTv={isTv}
-                size="wide"
-              />
-            </>
-          )}
-        </div>
-      )}
+            {tutorial.step === 'jump' && (
+              <>
+                <ChevronUp className="tutorial-arrow-pulse-u h-6 w-6 stroke-[3.5] text-[#fde047]" />
+                <div className="flex items-center gap-1.5">
+                  <KeyCapBadge label={isTv ? '2' : 'W'} isTv={isTv} size="sm" />
+                  {!isTv && (
+                    <>
+                      <span className="text-[10px] font-extrabold text-white/60">/</span>
+                      <KeyCapBadge label="↑" isTv={false} size="sm" />
+                    </>
+                  )}
+                </div>
+                <KeyCapBadge
+                  label={isTv ? '▲ UP' : 'SPACE'}
+                  isTv={isTv}
+                  size="wide"
+                />
+              </>
+            )}
+            <ChevronDown className="tutorial-arrow-bounce-d -mb-1 h-4 w-4 text-[#fde047] stroke-[3.5]" />
+          </div>
+        );
+      })()}
 
       {/* =================================================================
           ULTRA-COMPACT TOP STEP PILL (NO VERBOSE TEXT) + SKIP BUTTON

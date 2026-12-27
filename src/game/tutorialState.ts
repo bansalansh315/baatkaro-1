@@ -167,7 +167,7 @@ export function getTutorialStepCopy(
         compactHint:
           mode === 'tv' ? '◀ / ▶ · 4 / 6' : mode === 'mobile' ? '← DRAG →' : 'A / D',
         mobileHighlight: 'joystick',
-        targetTestIds: mode === 'mobile' ? ['virtual-joystick'] : [],
+        targetTestIds: ['virtual-joystick'],
         gestureType: 'slide_lr',
         keyBadges: mode === 'tv' ? ['4', '6'] : mode === 'mobile' ? [] : ['A', 'D'],
         secondaryKeyBadges: mode === 'tv' ? ['◀', '▶'] : mode === 'mobile' ? [] : ['←', '→'],
@@ -188,7 +188,7 @@ export function getTutorialStepCopy(
               : 'Press [W], [↑], or [Space]',
         compactHint: mode === 'tv' ? '▲ · 2' : mode === 'mobile' ? '↑ UP' : 'W / SPACE',
         mobileHighlight: 'joystick',
-        targetTestIds: mode === 'mobile' ? ['virtual-joystick'] : [],
+        targetTestIds: ['virtual-joystick'],
         gestureType: 'swipe_up',
         keyBadges: mode === 'tv' ? ['2'] : mode === 'mobile' ? [] : ['W', 'SPACE'],
         secondaryKeyBadges: mode === 'tv' ? ['▲'] : mode === 'mobile' ? [] : ['↑'],

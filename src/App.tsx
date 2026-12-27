@@ -2604,6 +2604,7 @@ export default function App() {
           roomCode={friendRoomState.roomCode}
           deviceMode={deviceMode}
           tutorialHighlight={activeTutorialHighlight}
+          isPaused={screen === 'paused'}
           activeAuras={getActiveAuraFlags(endgameState)}
           powerFistsActive={activeMatchPowerFists}
           endlessTransitionBanner={endlessTransitionBanner}

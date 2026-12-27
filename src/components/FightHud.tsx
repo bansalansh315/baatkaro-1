@@ -9,7 +9,6 @@ import {
   computeJoystickOutput,
   JOYSTICK_ACTIVE_OPACITY,
   JOYSTICK_DEADZONE_PX,
-  JOYSTICK_IDLE_BOTTOM_PX,
   JOYSTICK_IDLE_LEFT_PX,
   JOYSTICK_IDLE_OPACITY,
   JOYSTICK_MAX_RADIUS_PX,
@@ -21,6 +20,7 @@ import { FighterPortrait } from './FighterPortrait';
 import { ThemeSwitcherButton } from './ThemeSwitcherButton';
 import {
   getActionButtonHints,
+  mapCombatKeyCode,
   shouldShowTouchControls,
   type DeviceMode,
 } from '../game/deviceMode';
@@ -54,6 +54,7 @@ interface FightHudProps {
   roomCode?: string;
   deviceMode?: DeviceMode | null;
   tutorialHighlight?: TutorialMobileHighlight;
+  isPaused?: boolean;
   activeAuras?: ActiveAuraFlags;
   powerFistsActive?: boolean;
   endlessTransitionBanner?: EndlessTransitionBanner | null;
@@ -153,6 +154,7 @@ export function FightHud({
   roomCode = '',
   deviceMode = null,
   tutorialHighlight = null,
+  isPaused = false,
   activeAuras,
   powerFistsActive = false,
   endlessTransitionBanner = null,
@@ -203,13 +205,111 @@ export function FightHud({
     return () => clearTimeout(t);
   }, [p2Pct, p2Trail]);
 
-  // Auto-hide touch controls during pre-fight intros, cinematic Supers, Revive modal, and KO/Victory
+  // Auto-hide touch/arena controls during pre-fight intros, cinematic Supers, Pause, Revive modal, and KO/Victory
   const controlsHidden =
+    isPaused ||
     hud.phase === 'intro' ||
     hud.phase === 'revive_pending' ||
     hud.isSuperCinematic ||
     hud.phase === 'ko_freeze' ||
     hud.phase === 'finished';
+
+  // Dynamically measure top HUD header height so joystick touch zone can NEVER overlap Pause / Theme / HP bars
+  const headerRef = useRef<HTMLElement | null>(null);
+  const [topExclusionPx, setTopExclusionPx] = useState(JOYSTICK_TOP_EXCLUSION_PX + 20);
+  const stickRingRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const updateTopExclusion = () => {
+      const hRect = headerRef.current?.getBoundingClientRect();
+      if (!hRect || hRect.bottom <= 0) {
+        setTopExclusionPx(JOYSTICK_TOP_EXCLUSION_PX + 24);
+        return;
+      }
+      setTopExclusionPx(Math.max(JOYSTICK_TOP_EXCLUSION_PX + 16, Math.ceil(hRect.bottom + 8)));
+    };
+    updateTopExclusion();
+    const raf = window.requestAnimationFrame(updateTopExclusion);
+    window.addEventListener('resize', updateTopExclusion);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', updateTopExclusion);
+    };
+  }, [deviceMode, hud.isEndlessMode]);
+
+  // Live PC keyboard & TV remote direction state so the visible joystick reacts in real time
+  const [keyDir, setKeyDir] = useState({ left: false, right: false, up: false, down: false });
+  const heldDirCodesRef = useRef<Map<string, 'left' | 'right' | 'up' | 'down'>>(new Map());
+
+  useEffect(() => {
+    const syncKeyDir = () => {
+      const next = { left: false, right: false, up: false, down: false };
+      for (const dir of heldDirCodesRef.current.values()) {
+        next[dir] = true;
+      }
+      setKeyDir((prev) =>
+        prev.left === next.left &&
+        prev.right === next.right &&
+        prev.up === next.up &&
+        prev.down === next.down
+          ? prev
+          : next,
+      );
+    };
+
+    const clearHeldDirs = () => {
+      if (heldDirCodesRef.current.size === 0) return;
+      heldDirCodesRef.current.clear();
+      syncKeyDir();
+    };
+
+    if (controlsHidden) {
+      clearHeldDirs();
+      return;
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isFormFieldTarget(e.target)) return;
+      const mapped = mapCombatKeyCode(e.code, e.key);
+      if (mapped !== 'left' && mapped !== 'right' && mapped !== 'up' && mapped !== 'down') {
+        return;
+      }
+      const token = e.code || e.key;
+      if (!token) return;
+      heldDirCodesRef.current.set(token, mapped);
+      syncKeyDir();
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const token = e.code || e.key;
+      if (token && heldDirCodesRef.current.delete(token)) {
+        syncKeyDir();
+      }
+      // Also clear if Smart TV emitted key-only on up or mismatched code
+      const mapped = mapCombatKeyCode(e.code, e.key);
+      if (mapped === 'left' || mapped === 'right' || mapped === 'up' || mapped === 'down') {
+        let removed = false;
+        for (const [k, v] of heldDirCodesRef.current.entries()) {
+          if (v === mapped && (e.code === '' || k === e.key)) {
+            heldDirCodesRef.current.delete(k);
+            removed = true;
+          }
+        }
+        if (removed) syncKeyDir();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearHeldDirs);
+    document.addEventListener('visibilitychange', clearHeldDirs);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearHeldDirs);
+      document.removeEventListener('visibilitychange', clearHeldDirs);
+    };
+  }, [controlsHidden]);
 
   // Dynamic Floating Left-Half Virtual Joystick State (strict pointerId multi-touch isolation)
   const [stickActive, setStickActive] = useState(false);
@@ -302,11 +402,32 @@ export function FightHud({
       window.innerWidth,
       window.innerHeight,
       JOYSTICK_MAX_RADIUS_PX,
-      JOYSTICK_TOP_EXCLUSION_PX,
+      topExclusionPx,
     );
     activePointerId.current = e.pointerId;
     activeAnchorRef.current = clamped;
     setStickAnchor(clamped);
+    setStickActive(true);
+    updateStickFromPoint(e.clientX, e.clientY);
+  };
+
+  // Direct mouse/pointer drag on the fixed joystick ring for PC / TV mouse users
+  const handleRingPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (controlsHidden || showTouchControls || isFormFieldTarget(e.target)) return;
+    if (activePointerId.current !== null) return;
+    const rect = stickRingRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic pointer capture limitations
+    }
+    const anchor = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    activePointerId.current = e.pointerId;
+    activeAnchorRef.current = anchor;
+    setStickAnchor(anchor);
     setStickActive(true);
     updateStickFromPoint(e.clientX, e.clientY);
   };
@@ -329,6 +450,27 @@ export function FightHud({
     }
     resetStick();
   };
+
+  // Combine physical drag vector or live PC/TV key vector so the joystick always moves smoothly
+  const keyDx = (keyDir.right ? 1 : 0) - (keyDir.left ? 1 : 0);
+  const keyDy = (keyDir.down ? 1 : 0) - (keyDir.up ? 1 : 0);
+  const keyLen = Math.hypot(keyDx, keyDy);
+  const keyActive = !stickActive && keyLen > 0;
+  const displayKnobX = stickActive
+    ? knobPos.x
+    : keyActive
+      ? (keyDx / keyLen) * (JOYSTICK_MAX_RADIUS_PX * 0.72)
+      : 0;
+  const displayKnobY = stickActive
+    ? knobPos.y
+    : keyActive
+      ? (keyDy / keyLen) * (JOYSTICK_MAX_RADIUS_PX * 0.72)
+      : 0;
+  const stickEngaged = stickActive || keyActive;
+  const activeLeft = stickActive ? lastDirRef.current.left : keyDir.left;
+  const activeRight = stickActive ? lastDirRef.current.right : keyDir.right;
+  const activeUp = stickActive ? lastDirRef.current.up : keyDir.up;
+  const activeDown = stickActive ? lastDirRef.current.down : keyDir.down;
 
   const p1SuperReady = hud.p1Shakti >= 100;
   const p2SuperReady = hud.p2Shakti >= 100;
@@ -356,7 +498,7 @@ export function FightHud({
       {/* =================================================================
           TOP BROADCAST SHOWDOWN HUD BAR
           ================================================================= */}
-      <header className="safe-pad-hud-top relative z-20 w-full">
+      <header ref={headerRef} className="safe-pad-hud-top relative z-30 w-full">
         <div className="mx-auto flex w-full max-w-[96rem] items-start gap-2 sm:gap-3">
           {/* ---------------- LEFT: P1 PORTRAIT + NAME + SKEWED HP + ROUNDS ---------------- */}
           <div className="flex min-w-0 flex-1 items-start gap-2 sm:gap-2.5">
@@ -860,64 +1002,146 @@ export function FightHud({
       )}
 
       {/* =================================================================
-          MOBILE-ONLY VIRTUAL MOVEMENT JOYSTICK (HIDDEN ON TV & PC)
+          MOBILE LEFT-SIDE TOUCH DRAG ZONE (CLEAR OF HEADER & CENTER PAUSE)
           ================================================================= */}
       {showTouchControls && (
-        <>
-          <div
-            data-testid="joystick-touch-zone"
-            aria-label="Left Half Virtual Joystick Touch Zone"
-            onPointerDown={handleZonePointerDown}
-            onPointerMove={handleZonePointerMove}
-            onPointerUp={handleZonePointerRelease}
-            onPointerCancel={handleZonePointerRelease}
-            onLostPointerCapture={handleZonePointerRelease}
-            className={`fixed bottom-0 left-0 z-20 w-1/2 touch-none select-none ${
-              controlsHidden ? 'pointer-events-none' : 'pointer-events-auto'
-            }`}
-            style={{ top: `${JOYSTICK_TOP_EXCLUSION_PX}px` }}
-          />
-
-          {/* Visual Floating Joystick Outer Ring + Glowing Golden-Orange Thumb Orb */}
-          <div
-            aria-label="Virtual Movement Joystick"
-            data-testid="virtual-joystick"
-            data-active={stickActive ? 'true' : 'false'}
-            data-tutorial-highlight={tutorialHighlight === 'joystick' ? 'true' : 'false'}
-            className={`hud-stick-base pointer-events-none fixed z-20 flex h-32 w-32 items-center justify-center rounded-full border-2 border-white/30 bg-black/45 shadow-[inset_0_0_24px_rgba(0,0,0,0.65),0_4px_16px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:h-[132px] sm:w-[132px] ${
-              tutorialHighlight === 'joystick' ? 'tutorial-pulse-ring' : ''
-            }`}
-            style={{
-              left: stickActive ? `${stickAnchor.x}px` : `${JOYSTICK_IDLE_LEFT_PX}px`,
-              top: stickActive ? `${stickAnchor.y}px` : undefined,
-              bottom: stickActive ? undefined : `${JOYSTICK_IDLE_BOTTOM_PX}px`,
-              transform: stickActive ? 'translate(-50%, -50%)' : 'translate(-50%, 50%)',
-              opacity: controlsHidden
-                ? 0
-                : stickActive || tutorialHighlight === 'joystick'
-                  ? JOYSTICK_ACTIVE_OPACITY
-                  : JOYSTICK_IDLE_OPACITY,
-              transition: stickActive ? 'none' : 'opacity 0.2s ease',
-            }}
-          >
-            {/* Subtle inner guide ring & directional pips */}
-            <div className="pointer-events-none absolute inset-4 rounded-full border border-white/15" />
-            <span className="pointer-events-none absolute top-2 h-1.5 w-1.5 rounded-full bg-white/40" />
-            <span className="pointer-events-none absolute bottom-2 h-1.5 w-1.5 rounded-full bg-white/40" />
-            <span className="pointer-events-none absolute left-2 h-1.5 w-1.5 rounded-full bg-white/40" />
-            <span className="pointer-events-none absolute right-2 h-1.5 w-1.5 rounded-full bg-white/40" />
-
-            {/* Glowing Golden-Orange Thumbstick Orb */}
-            <div
-              data-testid="virtual-joystick-knob"
-              className="hud-stick-knob pointer-events-none h-12 w-12 rounded-full border-2 border-[#fef3c7]/90 bg-gradient-to-br from-[#fef08a] via-[#f59e0b] to-[#ea580c] shadow-[0_0_20px_rgba(245,158,11,0.85),inset_0_2px_4px_rgba(255,255,255,0.65)] sm:h-[58px] sm:w-[58px]"
-              style={{
-                transform: `translate(${knobPos.x}px, ${knobPos.y}px)`,
-              }}
-            />
-          </div>
-        </>
+        <div
+          data-testid="joystick-touch-zone"
+          aria-label="Left Side Virtual Joystick Touch Zone"
+          onPointerDown={handleZonePointerDown}
+          onPointerMove={handleZonePointerMove}
+          onPointerUp={handleZonePointerRelease}
+          onPointerCancel={handleZonePointerRelease}
+          onLostPointerCapture={handleZonePointerRelease}
+          className={`fixed bottom-0 left-0 z-[19] w-[42vw] max-w-[44%] touch-none select-none ${
+            controlsHidden ? 'pointer-events-none' : 'pointer-events-auto'
+          }`}
+          style={{ top: `${topExclusionPx}px` }}
+        />
       )}
+
+      {/* =================================================================
+          ALWAYS-VISIBLE VIRTUAL JOYSTICK (MOBILE TOUCH + LIVE PC/TV REACTIVE)
+          ================================================================= */}
+      <div
+        ref={stickRingRef}
+        aria-label="Virtual Movement Joystick"
+        data-testid="virtual-joystick"
+        data-active={stickEngaged ? 'true' : 'false'}
+        data-tutorial-highlight={tutorialHighlight === 'joystick' ? 'true' : 'false'}
+        onPointerDown={handleRingPointerDown}
+        onPointerMove={handleZonePointerMove}
+        onPointerUp={handleZonePointerRelease}
+        onPointerCancel={handleZonePointerRelease}
+        onLostPointerCapture={handleZonePointerRelease}
+        className={`hud-stick-base ${
+          showTouchControls
+            ? 'pointer-events-none hud-stick-anchor-mobile'
+            : controlsHidden
+              ? 'pointer-events-none hud-stick-anchor-desktop'
+              : 'pointer-events-auto cursor-grab active:cursor-grabbing hud-stick-anchor-desktop'
+        } fixed z-20 flex items-center justify-center rounded-full border-2 border-white/35 bg-black/45 shadow-[inset_0_0_24px_rgba(0,0,0,0.65),0_4px_16px_rgba(0,0,0,0.45)] backdrop-blur-sm ${
+          tutorialHighlight === 'joystick' ? 'tutorial-pulse-ring' : ''
+        }`}
+        style={{
+          left: showTouchControls && stickActive ? `${stickAnchor.x}px` : undefined,
+          top: showTouchControls && stickActive ? `${stickAnchor.y}px` : undefined,
+          bottom: showTouchControls && stickActive ? undefined : undefined,
+          transform:
+            showTouchControls && stickActive
+              ? 'translate(-50%, -50%)'
+              : 'translate(-50%, 50%)',
+          opacity: controlsHidden
+            ? 0
+            : stickEngaged || tutorialHighlight === 'joystick'
+              ? JOYSTICK_ACTIVE_OPACITY
+              : showTouchControls
+                ? Math.max(JOYSTICK_IDLE_OPACITY, 0.44)
+                : 0.56,
+          transition: stickActive ? 'none' : 'opacity 0.2s ease',
+        }}
+      >
+        {/* Subtle inner guide ring & live directional pips */}
+        <div className="pointer-events-none absolute inset-4 rounded-full border border-white/15" />
+        <span
+          className={`pointer-events-none absolute top-2 h-2 w-2 rounded-full transition-all ${
+            activeUp ? 'scale-125 bg-[#fde047] shadow-[0_0_10px_#fde047]' : 'bg-white/45'
+          }`}
+        />
+        <span
+          className={`pointer-events-none absolute bottom-2 h-2 w-2 rounded-full transition-all ${
+            activeDown ? 'scale-125 bg-[#fde047] shadow-[0_0_10px_#fde047]' : 'bg-white/45'
+          }`}
+        />
+        <span
+          className={`pointer-events-none absolute left-2 h-2 w-2 rounded-full transition-all ${
+            activeLeft ? 'scale-125 bg-[#fde047] shadow-[0_0_10px_#fde047]' : 'bg-white/45'
+          }`}
+        />
+        <span
+          className={`pointer-events-none absolute right-2 h-2 w-2 rounded-full transition-all ${
+            activeRight ? 'scale-125 bg-[#fde047] shadow-[0_0_10px_#fde047]' : 'bg-white/45'
+          }`}
+        />
+
+        {/* Crisp PC / TV micro direction badges around the joystick ring */}
+        {!showTouchControls && (
+          <>
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 rounded border px-1.5 py-[1px] font-mono-num text-[10px] font-black leading-none shadow ${
+                activeUp
+                  ? 'border-[#fef08a] bg-[#facc15] text-[#1c1004]'
+                  : 'border-[#fde047]/65 bg-[#0e0a07]/90 text-[#fef08a]'
+              }`}
+            >
+              {deviceMode === 'tv' ? '2' : 'W'}
+            </span>
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-1/2 -left-3 -translate-y-1/2 rounded border px-1.5 py-[1px] font-mono-num text-[10px] font-black leading-none shadow ${
+                activeLeft
+                  ? 'border-[#fef08a] bg-[#facc15] text-[#1c1004]'
+                  : 'border-[#fde047]/65 bg-[#0e0a07]/90 text-[#fef08a]'
+              }`}
+            >
+              {deviceMode === 'tv' ? '4' : 'A'}
+            </span>
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-1/2 -right-3 -translate-y-1/2 rounded border px-1.5 py-[1px] font-mono-num text-[10px] font-black leading-none shadow ${
+                activeRight
+                  ? 'border-[#fef08a] bg-[#facc15] text-[#1c1004]'
+                  : 'border-[#fde047]/65 bg-[#0e0a07]/90 text-[#fef08a]'
+              }`}
+            >
+              {deviceMode === 'tv' ? '6' : 'D'}
+            </span>
+            {deviceMode !== 'tv' && (
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute -bottom-2.5 left-1/2 -translate-x-1/2 rounded border px-1.5 py-[1px] font-mono-num text-[10px] font-black leading-none shadow ${
+                  activeDown
+                    ? 'border-[#fef08a] bg-[#facc15] text-[#1c1004]'
+                    : 'border-[#fde047]/65 bg-[#0e0a07]/90 text-[#fef08a]'
+                }`}
+              >
+                S
+              </span>
+            )}
+          </>
+        )}
+
+        {/* Glowing Golden-Orange Thumbstick Orb */}
+        <div
+          data-testid="virtual-joystick-knob"
+          className="hud-stick-knob pointer-events-none rounded-full border-2 border-[#fef3c7]/90 bg-gradient-to-br from-[#fef08a] via-[#f59e0b] to-[#ea580c] shadow-[0_0_22px_rgba(245,158,11,0.9),inset_0_2px_4px_rgba(255,255,255,0.65)]"
+          style={{
+            transform: `translate(${displayKnobX}px, ${displayKnobY}px)`,
+            transition: stickActive ? 'none' : 'transform 70ms ease-out',
+          }}
+        />
+      </div>
 
       {/* =================================================================
           BOTTOM-RIGHT 5 ARCADE ACTION BUTTONS (CLEAN TOUCH ON MOBILE;
@@ -929,10 +1153,10 @@ export function FightHud({
         data-has-hints={actionHints ? 'true' : 'false'}
         className={`safe-pad-hud-controls relative z-20 mt-auto flex w-full items-end justify-end transition-all duration-200 ${
           !showTouchControls
-            ? 'pb-[4.65rem]'
+            ? 'pb-[4.15rem]'
             : actionHints
-              ? 'pb-10 sm:pb-11'
-              : 'pb-9 sm:pb-10'
+              ? 'pb-5 sm:pb-6'
+              : 'pb-5 sm:pb-6'
         } ${
           controlsHidden
             ? 'pointer-events-none translate-y-4 opacity-0'

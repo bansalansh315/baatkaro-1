@@ -194,7 +194,7 @@ test('interactive 6-step tutorial advances cleanly through all steps and adapts 
   assert.deepEqual(getTutorialStepCopy('move', 'mobile').targetTestIds, ['virtual-joystick']);
   assert.equal(getTutorialStepCopy('move', 'mobile').gestureType, 'slide_lr');
   assert.equal(getTutorialStepCopy('jump', 'mobile').gestureType, 'swipe_up');
-  assert.deepEqual(getTutorialStepCopy('move', 'pc').targetTestIds, []);
+  assert.deepEqual(getTutorialStepCopy('move', 'pc').targetTestIds, ['virtual-joystick']);
   assert.deepEqual(getTutorialStepCopy('move', 'pc').keyBadges, ['A', 'D']);
   assert.deepEqual(getTutorialStepCopy('move', 'tv').keyBadges, ['4', '6']);
   assert.deepEqual(getTutorialStepCopy('punch', 'pc').targetTestIds, ['btn-punch']);
