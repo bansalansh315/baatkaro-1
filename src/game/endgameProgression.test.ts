@@ -263,6 +263,30 @@ test('CrazyGames bridge enforces strict SDK v3 lifecycle: no fake rewards when a
     assert.equal(resultDenied, false);
     assert.equal(deniedCalled, false);
     assert.equal(errorMuted, false);
+
+    // Verify cgGameplayStart flushes loadingStop first if loading was still active
+    resetCrazyGamesBridgeStateForTests();
+    const orderEvents: string[] = [];
+    (globalThis as { window?: unknown }).window = {
+      CrazyGames: {
+        SDK: {
+          environment: 'crazygames',
+          init: async () => {
+            orderEvents.push('init');
+          },
+          game: {
+            loadingStart: () => orderEvents.push('loadingStart'),
+            loadingStop: () => orderEvents.push('loadingStop'),
+            gameplayStart: () => orderEvents.push('gameplayStart'),
+            gameplayStop: () => orderEvents.push('gameplayStop'),
+          },
+        },
+      },
+    };
+    await cgInit();
+    cgGameLoadingStart();
+    cgGameplayStart();
+    assert.deepEqual(orderEvents, ['init', 'loadingStart', 'loadingStop', 'gameplayStart']);
   } finally {
     resetCrazyGamesBridgeStateForTests();
     if (originalWindow === undefined) {

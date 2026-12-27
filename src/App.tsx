@@ -418,9 +418,9 @@ export default function App() {
 
     const dismissInitialSplash = () => {
       if (cancelled) return;
+      cgGameLoadingStop();
       rafId = window.requestAnimationFrame(() => {
         if (cancelled) return;
-        cgGameLoadingStop();
         const splash = document.getElementById('initial-splash');
         if (splash) {
           splash.style.opacity = '0';

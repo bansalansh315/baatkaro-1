@@ -134,11 +134,12 @@ function bindSettingsListener(sdk: CrazyGamesSdkV3): void {
 
 function flushQueuedLifecycleEvents(sdk: CrazyGamesSdkV3): void {
   try {
-    if ((loadingState === 'loading' || loadingState === 'loaded') && !sentLoadingStart) {
+    if ((loadingState === 'loading' || loadingState === 'loaded' || gameplayActive) && !sentLoadingStart) {
       sentLoadingStart = true;
       sdk.game?.loadingStart?.();
     }
-    if (loadingState === 'loaded' && !sentLoadingStop) {
+    if ((loadingState === 'loaded' || gameplayActive) && !sentLoadingStop) {
+      loadingState = 'loaded';
       sentLoadingStop = true;
       sdk.game?.loadingStop?.();
     }
@@ -316,9 +317,25 @@ export function cgGameplayStart(): void {
   gameplayActive = true;
   if (!isCrazyGamesSdkReady()) return;
   if (sentGameplayStart) return;
+  const sdk = getCrazyGamesSdk();
+  if (loadingState === 'loading' || !sentLoadingStop) {
+    loadingState = 'loaded';
+    try {
+      if (!sentLoadingStart) {
+        sentLoadingStart = true;
+        sdk?.game?.loadingStart?.();
+      }
+      if (!sentLoadingStop) {
+        sentLoadingStop = true;
+        sdk?.game?.loadingStop?.();
+      }
+    } catch {
+      // Safe no-op
+    }
+  }
   sentGameplayStart = true;
   try {
-    getCrazyGamesSdk()?.game?.gameplayStart?.();
+    sdk?.game?.gameplayStart?.();
   } catch {
     // Safe no-op
   }
