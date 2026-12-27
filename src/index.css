@@ -1458,6 +1458,177 @@ button:focus-visible {
   border-color: var(--theme-primary) !important;
 }
 
+@keyframes tutorialSpotlightRing {
+  0%,
+  100% {
+    stroke-width: 3.5;
+    stroke-opacity: 0.92;
+    filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.72));
+  }
+  50% {
+    stroke-width: 5.5;
+    stroke-opacity: 1;
+    filter: drop-shadow(0 0 18px rgba(254, 240, 138, 0.95));
+  }
+}
+
+.tutorial-spotlight-ring {
+  animation: tutorialSpotlightRing 1.15s ease-in-out infinite;
+}
+
+@keyframes tutorialThumbTap {
+  0%,
+  100% {
+    transform: translate(12px, 14px) scale(1);
+  }
+  38% {
+    transform: translate(5px, 6px) scale(0.9);
+  }
+  55% {
+    transform: translate(8px, 9px) scale(0.95);
+  }
+  75% {
+    transform: translate(18px, 20px) scale(1.03);
+  }
+}
+
+.tutorial-thumb-tap {
+  animation: tutorialThumbTap 1.05s cubic-bezier(0.22, 0.72, 0.25, 1) infinite;
+}
+
+@keyframes tutorialTapRipple {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.55);
+  }
+  70% {
+    opacity: 0.25;
+    transform: translate(-50%, -50%) scale(1.75);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.95);
+  }
+}
+
+.tutorial-tap-ripple {
+  animation: tutorialTapRipple 1.05s ease-out infinite;
+}
+
+@keyframes tutorialThumbSlideLr {
+  0%,
+  100% {
+    transform: translate(-34px, 22px);
+  }
+  50% {
+    transform: translate(34px, 22px);
+  }
+}
+
+.tutorial-thumb-slide-lr {
+  animation: tutorialThumbSlideLr 1.35s ease-in-out infinite;
+}
+
+@keyframes tutorialThumbSwipeUp {
+  0% {
+    opacity: 0.75;
+    transform: translate(0px, 34px) scale(0.96);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(0px, -22px) scale(1.04);
+  }
+  82% {
+    opacity: 0.55;
+    transform: translate(0px, -28px) scale(1);
+  }
+  100% {
+    opacity: 0.42;
+    transform: translate(0px, 34px) scale(0.96);
+  }
+}
+
+.tutorial-thumb-swipe-up {
+  animation: tutorialThumbSwipeUp 1.2s cubic-bezier(0.2, 0.75, 0.3, 1) infinite;
+}
+
+@keyframes tutorialKeyPress {
+  0%,
+  65%,
+  100% {
+    transform: translateY(0px);
+  }
+  30% {
+    transform: translateY(3px) scale(0.95);
+  }
+}
+
+.tutorial-key-press {
+  animation: tutorialKeyPress 1.05s ease-in-out infinite;
+}
+
+@keyframes tutorialArrowPulseL {
+  0%,
+  100% {
+    transform: translateX(0px);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateX(-6px);
+    opacity: 1;
+  }
+}
+
+@keyframes tutorialArrowPulseR {
+  0%,
+  100% {
+    transform: translateX(0px);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateX(6px);
+    opacity: 1;
+  }
+}
+
+@keyframes tutorialArrowPulseU {
+  0%,
+  100% {
+    transform: translateY(0px);
+    opacity: 0.78;
+  }
+  50% {
+    transform: translateY(-7px);
+    opacity: 1;
+  }
+}
+
+@keyframes tutorialArrowBounceD {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+.tutorial-arrow-pulse-l {
+  animation: tutorialArrowPulseL 0.9s ease-in-out infinite;
+}
+
+.tutorial-arrow-pulse-r {
+  animation: tutorialArrowPulseR 0.9s ease-in-out infinite;
+}
+
+.tutorial-arrow-pulse-u {
+  animation: tutorialArrowPulseU 0.9s ease-in-out infinite;
+}
+
+.tutorial-arrow-bounce-d {
+  animation: tutorialArrowBounceD 0.85s ease-in-out infinite;
+}
+
 @media (max-height: 520px) {
   .device-select-header {
     padding: 0.4rem 0.85rem;
@@ -1536,6 +1707,12 @@ button:focus-visible {
     font-size: 0.6rem;
     padding: 0.1rem 0.35rem;
   }
+
+  .tutorial-movement-dock {
+    bottom: 4.9rem;
+    left: 1.25rem;
+    padding: 0.5rem 0.75rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1550,6 +1727,16 @@ button:focus-visible {
   .cta-pulse,
   .shakti-ready-pulse,
   .tutorial-pulse-ring,
+  .tutorial-spotlight-ring,
+  .tutorial-thumb-tap,
+  .tutorial-tap-ripple,
+  .tutorial-thumb-slide-lr,
+  .tutorial-thumb-swipe-up,
+  .tutorial-key-press,
+  .tutorial-arrow-pulse-l,
+  .tutorial-arrow-pulse-r,
+  .tutorial-arrow-pulse-u,
+  .tutorial-arrow-bounce-d,
   .phone-tilt-anim,
   .phone-arrows-pulse,
   .phone-halo-ring,

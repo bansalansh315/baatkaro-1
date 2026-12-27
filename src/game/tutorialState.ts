@@ -34,13 +34,29 @@ export interface TutorialState {
   movedRight: boolean;
 }
 
+export type TutorialTargetTestId =
+  | 'virtual-joystick'
+  | 'btn-punch'
+  | 'btn-kick'
+  | 'btn-grab'
+  | 'btn-signature'
+  | 'btn-super';
+
+export type TutorialGestureType = 'slide_lr' | 'swipe_up' | 'tap';
+
 export interface TutorialStepCopy {
   stepNumber: number;
   totalSteps: number;
   title: string;
+  shortLabel: string;
   instruction: string;
   controlHint: string;
+  compactHint: string;
   mobileHighlight: TutorialMobileHighlight;
+  targetTestIds: readonly TutorialTargetTestId[];
+  gestureType: TutorialGestureType;
+  keyBadges: readonly string[];
+  secondaryKeyBadges?: readonly string[];
 }
 
 export const TUTORIAL_STEP_ORDER: readonly Exclude<TutorialStepId, 'complete'>[] = [
@@ -140,6 +156,7 @@ export function getTutorialStepCopy(
         stepNumber: 1,
         totalSteps,
         title: 'Move Left & Right',
+        shortLabel: 'MOVE',
         instruction: 'Step left and right to control spacing in the arena.',
         controlHint:
           mode === 'tv'
@@ -147,7 +164,13 @@ export function getTutorialStepCopy(
             : mode === 'mobile'
               ? 'Drag the glowing Joystick Left & Right'
               : 'Press [A / D] or [← / →]',
+        compactHint:
+          mode === 'tv' ? '◀ / ▶ · 4 / 6' : mode === 'mobile' ? '← DRAG →' : 'A / D',
         mobileHighlight: 'joystick',
+        targetTestIds: mode === 'mobile' ? ['virtual-joystick'] : [],
+        gestureType: 'slide_lr',
+        keyBadges: mode === 'tv' ? ['4', '6'] : mode === 'mobile' ? [] : ['A', 'D'],
+        secondaryKeyBadges: mode === 'tv' ? ['◀', '▶'] : mode === 'mobile' ? [] : ['←', '→'],
       };
 
     case 'jump':
@@ -155,6 +178,7 @@ export function getTutorialStepCopy(
         stepNumber: 2,
         totalSteps,
         title: 'Jump Over Danger',
+        shortLabel: 'JUMP',
         instruction: 'Leap into the air to dodge low attacks and close distance.',
         controlHint:
           mode === 'tv'
@@ -162,7 +186,12 @@ export function getTutorialStepCopy(
             : mode === 'mobile'
               ? 'Push the Left Joystick UP to Jump'
               : 'Press [W], [↑], or [Space]',
+        compactHint: mode === 'tv' ? '▲ · 2' : mode === 'mobile' ? '↑ UP' : 'W / SPACE',
         mobileHighlight: 'joystick',
+        targetTestIds: mode === 'mobile' ? ['virtual-joystick'] : [],
+        gestureType: 'swipe_up',
+        keyBadges: mode === 'tv' ? ['2'] : mode === 'mobile' ? [] : ['W', 'SPACE'],
+        secondaryKeyBadges: mode === 'tv' ? ['▲'] : mode === 'mobile' ? [] : ['↑'],
       };
 
     case 'punch':
@@ -170,6 +199,7 @@ export function getTutorialStepCopy(
         stepNumber: 3,
         totalSteps,
         title: 'Land a Punch',
+        shortLabel: 'PUNCH',
         instruction: 'Step close to your opponent and strike with a fast punch.',
         controlHint:
           mode === 'tv'
@@ -177,7 +207,11 @@ export function getTutorialStepCopy(
             : mode === 'mobile'
               ? 'Tap the golden PUNCH button'
               : 'Press [J] to Punch',
+        compactHint: mode === 'tv' ? 'OK / 5' : mode === 'mobile' ? 'TAP' : 'J',
         mobileHighlight: 'punch',
+        targetTestIds: ['btn-punch'],
+        gestureType: 'tap',
+        keyBadges: mode === 'tv' ? ['OK', '5'] : mode === 'mobile' ? [] : ['J'],
       };
 
     case 'kick':
@@ -185,6 +219,7 @@ export function getTutorialStepCopy(
         stepNumber: 4,
         totalSteps,
         title: 'Land a Kick',
+        shortLabel: 'KICK',
         instruction: 'Hit your opponent with a longer-range heavy kick.',
         controlHint:
           mode === 'tv'
@@ -192,7 +227,11 @@ export function getTutorialStepCopy(
             : mode === 'mobile'
               ? 'Tap the sky-blue KICK button'
               : 'Press [K] to Kick',
+        compactHint: mode === 'tv' ? '8' : mode === 'mobile' ? 'TAP' : 'K',
         mobileHighlight: 'kick',
+        targetTestIds: ['btn-kick'],
+        gestureType: 'tap',
+        keyBadges: mode === 'tv' ? ['8'] : mode === 'mobile' ? [] : ['K'],
       };
 
     case 'special_grab':
@@ -200,6 +239,7 @@ export function getTutorialStepCopy(
         stepNumber: 5,
         totalSteps,
         title: 'Use Special or Grab',
+        shortLabel: 'SPECIAL / GRAB',
         instruction: 'Unleash your fighter signature move or grab your rival up close.',
         controlHint:
           mode === 'tv'
@@ -207,7 +247,11 @@ export function getTutorialStepCopy(
             : mode === 'mobile'
               ? 'Tap the purple SIGNATURE or green GRAB button'
               : 'Press [E / B] (Special) or [I] (Grab)',
+        compactHint: mode === 'tv' ? '9 / 7' : mode === 'mobile' ? 'TAP' : 'E / I',
         mobileHighlight: 'special_grab',
+        targetTestIds: ['btn-signature', 'btn-grab'],
+        gestureType: 'tap',
+        keyBadges: mode === 'tv' ? ['9', '7'] : mode === 'mobile' ? [] : ['E', 'I'],
       };
 
     case 'super':
@@ -215,6 +259,7 @@ export function getTutorialStepCopy(
         stepNumber: 6,
         totalSteps,
         title: 'Unleash Superpower',
+        shortLabel: 'SUPER!',
         instruction: 'Your Shakti bar is 100% FULL! Trigger your ultimate finisher now.',
         controlHint:
           mode === 'tv'
@@ -222,7 +267,11 @@ export function getTutorialStepCopy(
             : mode === 'mobile'
               ? 'Tap the glowing gold SUPER button'
               : 'Press [L] for SUPERPOWER',
+        compactHint: mode === 'tv' ? '0' : mode === 'mobile' ? 'TAP' : 'L',
         mobileHighlight: 'super',
+        targetTestIds: ['btn-super'],
+        gestureType: 'tap',
+        keyBadges: mode === 'tv' ? ['0'] : mode === 'mobile' ? [] : ['L'],
       };
 
     case 'complete':
@@ -230,9 +279,14 @@ export function getTutorialStepCopy(
         stepNumber: totalSteps,
         totalSteps,
         title: 'Tutorial Complete!',
+        shortLabel: 'DONE!',
         instruction: 'You are ready for the Street Brawl — fight on!',
         controlHint: '',
+        compactHint: '',
         mobileHighlight: null,
+        targetTestIds: [],
+        gestureType: 'tap',
+        keyBadges: [],
       };
   }
 }

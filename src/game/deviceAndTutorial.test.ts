@@ -184,12 +184,30 @@ test('interactive 6-step tutorial advances cleanly through all steps and adapts 
   assert.equal(state.step, 'complete');
   assert.equal(state.active, false);
 
-  // Device-tailored hints
+  // Device-tailored hints & visual spotlight metadata
   assert.match(getTutorialStepCopy('move', 'tv').controlHint, /4/);
   assert.match(getTutorialStepCopy('move', 'pc').controlHint, /A \/ D/);
   assert.equal(getTutorialStepCopy('punch', 'mobile').mobileHighlight, 'punch');
   assert.equal(getTutorialStepCopy('super', 'mobile').mobileHighlight, 'super');
   assert.match(getTutorialStepCopy('super', 'tv').controlHint, /0/);
+
+  assert.deepEqual(getTutorialStepCopy('move', 'mobile').targetTestIds, ['virtual-joystick']);
+  assert.equal(getTutorialStepCopy('move', 'mobile').gestureType, 'slide_lr');
+  assert.equal(getTutorialStepCopy('jump', 'mobile').gestureType, 'swipe_up');
+  assert.deepEqual(getTutorialStepCopy('move', 'pc').targetTestIds, []);
+  assert.deepEqual(getTutorialStepCopy('move', 'pc').keyBadges, ['A', 'D']);
+  assert.deepEqual(getTutorialStepCopy('move', 'tv').keyBadges, ['4', '6']);
+  assert.deepEqual(getTutorialStepCopy('punch', 'pc').targetTestIds, ['btn-punch']);
+  assert.deepEqual(getTutorialStepCopy('punch', 'pc').keyBadges, ['J']);
+  assert.deepEqual(getTutorialStepCopy('punch', 'tv').keyBadges, ['OK', '5']);
+  assert.deepEqual(getTutorialStepCopy('special_grab', 'pc').targetTestIds, [
+    'btn-signature',
+    'btn-grab',
+  ]);
+  assert.deepEqual(getTutorialStepCopy('special_grab', 'pc').keyBadges, ['E', 'I']);
+  assert.deepEqual(getTutorialStepCopy('special_grab', 'tv').keyBadges, ['9', '7']);
+  assert.equal(getTutorialStepCopy('super', 'mobile').compactHint, 'TAP');
+  assert.equal(getTutorialStepCopy('super', 'pc').shortLabel, 'SUPER!');
 });
 
 test('2D spatial D-pad navigation picks nearest element in each cardinal direction', () => {

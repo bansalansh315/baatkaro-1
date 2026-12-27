@@ -85,16 +85,17 @@ export function readBrowserDeviceEnv(): DeviceDetectionEnv {
  * 3. PC / Laptop: Default fallback.
  */
 export function detectDeviceMode(env?: DeviceDetectionEnv): DeviceMode {
-  if (!env) {
-    const cgDevice = cgGetDeviceType();
-    if (cgDevice === 'desktop') return 'pc';
-    if (cgDevice === 'mobile' || cgDevice === 'tablet') return 'mobile';
-  }
   const target = env ?? readBrowserDeviceEnv();
   const ua = target.userAgent || '';
 
   if (TV_USER_AGENT_REGEX.test(ua)) {
     return 'tv';
+  }
+
+  if (!env) {
+    const cgDevice = cgGetDeviceType();
+    if (cgDevice === 'desktop') return 'pc';
+    if (cgDevice === 'mobile' || cgDevice === 'tablet') return 'mobile';
   }
 
   const isIpadOsDesktopUa = /macintosh/i.test(ua) && target.maxTouchPoints > 1;
